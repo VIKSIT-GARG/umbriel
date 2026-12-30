@@ -4,6 +4,10 @@ set -euo pipefail
 source "$UMBRIEL_HARNESS_LIB"
 readonly IMAGE="$UMBRIEL_RUNTIME_DIR/gesture.png"
 workspace_reveal_config
+cat >> "$UMBRIEL_CONFIG" <<'CONFIG'
+[input.touchpad]
+natural_scroll = true
+CONFIG
 "$UMBRIEL" msg config-reload > /dev/null
 for n in 1 2 3; do
   "$UMBRIEL" msg workspace-switch --index "$n" > /dev/null
@@ -31,13 +35,13 @@ active() { "$UMBRIEL" windows --json | jq -r '.[] | select(.active) | .title'; }
 swipe begin 1000 > /dev/null
 frame '0 255 0' '0 255 0'
 swipe update 1100 0 -150 | jq -e '.reveal and (.progress == 0.5)' > /dev/null
-frame '0 0 255' '0 255 0'
+frame '0 255 0' '0 0 255'
 [[ $(active) == gesture-2 ]]
 # Cross the base exactly, then select the participant on the opposite side.
 swipe update 1200 0 150 | jq -e '.progress == 0' > /dev/null
 frame '0 255 0' '0 255 0'
 swipe update 1300 0 150 | jq -e '.reveal and (.progress == -0.5)' > /dev/null
-frame '0 255 0' '255 0 0'
+frame '255 0 0' '0 255 0'
 swipe end 1800 1 > /dev/null
 "$UMBRIEL" clock-advance 1000
 frame '0 255 0' '0 255 0'
@@ -61,7 +65,7 @@ frame '0 255 0' '0 255 0'
 # Freeze the mid-swipe frame before returning the underlying workspace to its resting position.
 swipe begin 4000 > /dev/null
 swipe update 4100 0 -150 | jq -e '.progress == 0.5' > /dev/null
-frame '0 0 255' '0 255 0'
+frame '0 255 0' '0 0 255'
 readonly CROP="$UMBRIEL_RUNTIME_DIR/swipe.png"
 "$UMBRIEL" msg screenshot-region --pipe "cat > '$CROP.part' && mv '$CROP.part' '$CROP'" > /dev/null
 "$UMBRIEL" clock-advance 5000
@@ -72,10 +76,29 @@ for _ in $(seq 100); do
   [[ -f $CROP ]] && break
   sleep 0.02
 done
-[[ $("$UMBRIEL_PIXEL_PROBE" "$CROP" pixel 40 80) == '0 0 255' ]]
-[[ $("$UMBRIEL_PIXEL_PROBE" "$CROP" pixel 40 440) == '0 255 0' ]]
+[[ $("$UMBRIEL_PIXEL_PROBE" "$CROP" pixel 40 80) == '0 255 0' ]]
+[[ $("$UMBRIEL_PIXEL_PROBE" "$CROP" pixel 40 440) == '0 0 255' ]]
 [[ $(active) == gesture-2 ]]
 frame '0 255 0' '0 255 0'
 "$UMBRIEL" clock-resume
 "$UMBRIEL" settle
-echo 'direct swipe progress, zero crossing, reversed participant, cancellation, release and spring settling verified'
+
+# Without natural scrolling the same raw finger travel selects the opposite participant,
+# but the reveal still starts from the edge matching the finger direction.
+sed -i 's/^natural_scroll = true$/natural_scroll = false/; s/^curve = "spring:1,120"$/curve = "linear"/' "$UMBRIEL_CONFIG"
+"$UMBRIEL" msg config-reload > /dev/null
+"$UMBRIEL" clock-freeze
+swipe begin 5000 > /dev/null
+swipe update 5100 0 -150 | jq -e '.reveal and (.progress == -0.5)' > /dev/null
+frame '0 255 0' '255 0 0'
+[[ $(active) == gesture-2 ]]
+swipe update 5200 0 300 | jq -e '.reveal and (.progress == 0.5)' > /dev/null
+frame '0 0 255' '0 255 0'
+swipe update 5300 0 90 > /dev/null
+swipe end 5800 0 > /dev/null
+[[ $(active) == gesture-3 ]]
+"$UMBRIEL" clock-advance 1000
+frame '0 0 255' '0 0 255'
+"$UMBRIEL" clock-resume
+"$UMBRIEL" settle
+echo 'direct swipe progress, natural scroll directions, zero crossing, cancellation, release and spring settling verified'

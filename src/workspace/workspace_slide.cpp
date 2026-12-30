@@ -62,7 +62,8 @@ namespace umbriel {
     }
     const double progress = m_progress;
     Workspace* incoming = revealIncoming(progress);
-    const float axis = incoming == m_previous ? -1.0F : 1.0F;
+    // The participants follow normalized workspace progress; the reveal front follows the swipe itself.
+    const float axis = (incoming == m_previous ? -1.0F : 1.0F) * (m_reverseRevealAxis ? -1.0F : 1.0F);
     for (Workspace* workspace : {m_base, m_previous, m_next}) {
       if (workspace == nullptr) {
         continue;
@@ -134,6 +135,7 @@ namespace umbriel {
     m_next = nullptr;
     m_extent = 0;
     m_progress = 0;
+    m_reverseRevealAxis = false;
     m_transition = {};
   }
 
@@ -143,7 +145,7 @@ namespace umbriel {
     return m_group.workspaceAxis() == WorkspaceAxis::Horizontal ? box.width : box.height;
   }
 
-  bool WorkspaceSlide::begin(bool includePrevious, bool includeNext, bool skipEmpty) {
+  bool WorkspaceSlide::begin(bool includePrevious, bool includeNext, bool skipEmpty, bool reverseRevealAxis) {
     if (m_group.active() == nullptr) {
       return false;
     }
@@ -176,6 +178,7 @@ namespace umbriel {
     beginReveal();
     m_extent = extent;
     m_progress = start;
+    m_reverseRevealAxis = reverseRevealAxis;
     m_previous = previous;
     m_next = next;
     m_base->transition().begin();

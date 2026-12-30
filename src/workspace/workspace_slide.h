@@ -38,7 +38,8 @@ namespace umbriel {
     Workspace* next() const { return m_next; }
 
     // Opens a gesture's slide around the active workspace. False when the output shows none.
-    bool begin(bool includePrevious, bool includeNext, bool skipEmpty = false);
+    // Reverse only the shader axis when natural scrolling makes workspace progress oppose finger travel.
+    bool begin(bool includePrevious, bool includeNext, bool skipEmpty = false, bool reverseRevealAxis = false);
     void apply(double progress);
     // Settle onto `delta` steps from the base. `velocity` is what the gesture still had when it was released, in steps
     // per second, and starts the settle from that speed instead of from rest; callers that are not a gesture pass 0.
@@ -74,6 +75,7 @@ namespace umbriel {
     Workspace* m_next = nullptr;
     double m_extent = 0;
     double m_progress = 0;
+    bool m_reverseRevealAxis = false;
     fx_effect_shader* m_reveal = nullptr;
     std::optional<EffectPreset> m_revealPreset;
     AnimationTransition m_transition{};

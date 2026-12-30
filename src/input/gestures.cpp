@@ -38,6 +38,12 @@ namespace umbriel {
     constexpr double kPinchOverviewSpan = 0.25;
 
     int touchpadGestureDirection(wlr_pointer* pointer) {
+#ifdef UMBRIEL_HARNESS
+      // Synthetic swipes have no libinput device; honor an explicit setting, retaining the natural default.
+      if (pointer == nullptr) {
+        return config().input.touchpad.naturalScroll.value_or(true) ? 1 : -1;
+      }
+#endif
       if (pointer == nullptr || !wlr_input_device_is_libinput(&pointer->base)) {
         return 1;
       }
@@ -450,7 +456,7 @@ namespace umbriel {
       } else {
         // Travel along the workspace axis switches workspaces.
         WorkspaceGroup* group = m_targets.desktop.workspaces.groupOn(out);
-        if (!group->slide().begin(true, true, config().workspaces.skipEmpty)) {
+        if (!group->slide().begin(true, true, config().workspaces.skipEmpty, m_naturalScrollDirection > 0)) {
           m_state = State::Idle;
           return;
         }
